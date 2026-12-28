@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 
 DEMO_DIR = "/home/antigravity/asmr-renovation-style/demo"
 FRAMES_DIR = os.path.join(DEMO_DIR, "frames")
-OUT_MP4 = os.path.join(DEMO_DIR, "demo_20s_plunge_pool.mp4")
+OUT_MP4 = os.path.join(DEMO_DIR, "demo_20s_churrasqueira.mp4")
 AUDIO_WAV = os.path.join(DEMO_DIR, "audio.wav")
 FPS = 30
 DURATION = 20.0
@@ -82,6 +82,12 @@ def main():
     t0 = time.time()
 
     pairs = list(enumerate(times))
+    if "--start" in sys.argv:
+        s_idx = int(sys.argv[sys.argv.index("--start") + 1])
+        pairs = [(i, ts) for i, ts in pairs if i >= s_idx]
+    if "--end" in sys.argv:
+        e_idx = int(sys.argv[sys.argv.index("--end") + 1])
+        pairs = [(i, ts) for i, ts in pairs if i < e_idx]
     if "--resume" in sys.argv and not keyframes_only:
         scene_mtime = os.path.getmtime(os.path.join(DEMO_DIR, "scene.js"))
         pairs = [
@@ -101,7 +107,7 @@ def main():
 
     httpd.shutdown()
 
-    if not keyframes_only:
+    if not keyframes_only and "--no-encode" not in sys.argv:
         print("Encoding MP4 with FFmpeg...", flush=True)
         cmd = [
             "ffmpeg", "-y", "-v", "error",

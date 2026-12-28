@@ -174,29 +174,28 @@ function makeSwitchClick(pitchMul = 1.0) {
   return buf;
 }
 
-// 8. Gentle water trickle / plunge pool fountain ambience
-function makeWaterAmbience(durSec) {
+// 8. Authentic BBQ Fire Crackle + Sizzling Steaks ASMR (peaking in Shot 2!)
+function makeBbqSizzleAndFire(durSec) {
   const len = Math.floor(durSec * SR);
   const raw = new Float32Array(len);
   for (let i = 0; i < len; i++) raw[i] = randSigned();
-  const stream = bandpass(raw, 1450, 0.9);
-  const sparkle = bandpass(raw, 4200, 1.4);
+  const sizzleHi = bandpass(raw, 5200, 1.1);
+  const sizzleMid = bandpass(raw, 2600, 1.3);
+  const fireRumble = lowpass(raw, 220);
   const out = new Float32Array(len);
   for (let i = 0; i < len; i++) {
     const t = i / SR;
-    const mod = 0.78 + 0.22 * Math.sin(2 * Math.PI * 1.7 * t) * Math.cos(2 * Math.PI * 0.63 * t);
-    out[i] = (stream[i] * 0.6 + sparkle[i] * 0.25) * mod;
+    const mod = 0.72 + 0.28 * Math.sin(2 * Math.PI * 2.3 * t) * Math.cos(2 * Math.PI * 0.9 * t);
+    out[i] = (sizzleHi[i] * 0.58 + sizzleMid[i] * 0.30 + fireRumble[i] * 0.45) * mod;
   }
-  // Add tiny droplet blips
-  for (let d = 0; d < durSec * 14; d++) {
-    const pos = Math.floor(rand() * (len - 2000));
-    const baseF = 900 + rand() * 1400;
-    const dropLen = Math.floor((0.025 + rand() * 0.03) * SR);
-    const amp = 0.04 + rand() * 0.06;
-    for (let j = 0; j < dropLen && pos + j < len; j++) {
+  // Crisp wood charcoal crackles & fat sizzle pops
+  for (let c = 0; c < durSec * 28; c++) {
+    const pos = Math.floor(rand() * (len - 1500));
+    const pLen = Math.floor((0.008 + rand() * 0.018) * SR);
+    const amp = 0.12 + rand() * 0.28;
+    for (let j = 0; j < pLen && pos + j < len; j++) {
       const tj = j / SR;
-      const f = baseF * (1 + tj * 12);
-      out[pos + j] += Math.sin(2 * Math.PI * f * tj) * Math.exp(-tj * 110) * amp;
+      out[pos + j] += randSigned() * Math.exp(-tj * 260) * amp;
     }
   }
   return out;
@@ -225,7 +224,7 @@ function makeBirdChirp(baseFreq = 3200, notes = 2) {
   return out;
 }
 
-// === TIMELINE ASSEMBLY (synced to scene.js) ===
+// === TIMELINE ASSEMBLY (synced 1:1 to churrasqueira scene.js) ===
 
 // Beat 1: 16 Floor tiles pop-in (0.04s to 1.32s)
 for (let i = 0; i < 16; i++) {
@@ -250,50 +249,52 @@ for (let i = 0; i < 16; i++) {
 addStereo(4.22, makeSwitchClick(0.9), 0.45, -0.35);
 addStereo(4.30, makeSwitchClick(1.1), 0.45, 0.35);
 
-// Beat 5: Plunge pool basin, waterfall wall, water fill, teak deck (4.35s to 5.80s)
-addStereo(4.38, makeStoneThud(0.85), 0.65, -0.25);
-addStereo(4.62, makeStoneThud(1.05), 0.55, -0.3);
-addStereo(4.86, makePlasterSweep(0.45), 0.38, -0.2); // water rush fill
-for (let i = 0; i < 7; i++) {
-  addStereo(5.26 + i * 0.07, makeWoodClack(0.95 + i * 0.03), 0.42, 0.3); // teak deck planks
-}
+// Beat 5: Churrasqueira masonry + charcoal cabinets + black granite counter & faucet (4.35s to 5.80s)
+addStereo(4.38, makeStoneThud(0.82), 0.68, -0.35);
+addStereo(4.64, makeStoneThud(0.98), 0.58, -0.30);
+addStereo(4.92, makeWoodClack(0.76), 0.54, 0.10);
+addStereo(5.16, makeWoodClack(0.84), 0.52, 0.22);
+addStereo(5.42, makeStoneThud(1.15), 0.62, 0.15); // black granite countertop clunk
+addStereo(5.66, makeMetalClank(1.25), 0.40, 0.20); // black faucet & sink snap
 
-// Beat 6: Furniture slide & settle (5.80s to 6.80s)
+// Beat 6: Bar table + 4 stools slide & settle (5.80s to 6.80s)
 addStereo(5.85, makePlasterSweep(0.35), 0.28, 0.45);
 addStereo(6.15, makeStoneThud(1.25), 0.48, 0.35);
-addStereo(6.42, makeWoodClack(0.82), 0.50, 0.3);
-addStereo(6.62, makeWoodClack(0.92), 0.48, 0.45);
+addStereo(6.35, makeWoodClack(0.82), 0.50, 0.30);
+addStereo(6.50, makeWoodClack(0.90), 0.48, 0.42);
+addStereo(6.65, makeWoodClack(0.96), 0.48, 0.35);
 
 // Beat 7: Grass rolls unroll (6.80s to 7.80s)
 addStereo(6.82, makeGrassUnroll(0.95), 0.48, -0.15);
 addStereo(7.10, makeGrassUnroll(0.75), 0.38, 0.25);
 
-// Beat 8: 3 Stepping stones + shelf + plants (7.80s to 8.70s)
+// Beat 8: 3 Stepping stones + shelf + plants + cutting boards (7.80s to 8.70s)
 addStereo(7.82, makeStoneThud(0.95), 0.62, -0.3);
 addStereo(7.96, makeStoneThud(1.02), 0.62, -0.25);
 addStereo(8.10, makeStoneThud(1.08), 0.62, -0.2);
 addStereo(8.24, makeMetalClank(1.2), 0.32, 0.0);
 addStereo(8.36, makeGrassUnroll(0.38), 0.32, 0.2);
 
-// Beat 9: Pendants & Dusk lighting ignition (8.70s to 9.95s)
+// Beat 9: Pendants & Dusk lighting + BBQ fire ignition (8.70s to 9.95s)
 const clicks = [8.78, 8.94, 9.10, 9.26, 9.42, 9.58];
 clicks.forEach((t, idx) => {
   addStereo(t, makeSwitchClick(0.9 + idx * 0.07), 0.5, (idx % 2 ? 0.25 : -0.25));
 });
+addStereo(9.12, makePlasterSweep(0.42), 0.34, -0.35); // soft fire ignition whoosh
 
-// Live water trickle (starts softly at 4.9s, peaks in Shot 2: 10.0-12.97s, softens for Shots 3-4)
-const waterBuf = makeWaterAmbience(15.2);
-for (let i = 0; i < waterBuf.length; i++) {
-  const t = 4.85 + i / SR;
+// Live BBQ Sizzle & Fire Crackle (ignites at 9.1s, peaks richly in Shot 2: 10.0-12.97s, fades gently in Shots 3-4)
+const bbqBuf = makeBbqSizzleAndFire(11.0);
+for (let i = 0; i < bbqBuf.length; i++) {
+  const t = 9.05 + i / SR;
   const idx = Math.floor(t * SR);
   if (idx >= N) break;
   let env = 0.0;
-  if (t < 10.0) env = Math.min(1, (t - 4.85) / 0.5) * 0.14;
-  else if (t < 12.97) env = 0.42; // Shot 2 close-up of plunge pool waterfall!
-  else env = 0.11; // Shots 3 & 4 gentle background
+  if (t < 10.0) env = Math.min(1, (t - 9.05) / 0.4) * 0.22;
+  else if (t < 12.97) env = 0.68; // Shot 2 close-up of sizzling steaks on churrasqueira!
+  else env = 0.09; // Shots 3 & 4 gentle background
   if (t > 19.5) env *= Math.max(0, (20.0 - t) / 0.5);
-  L[idx] += waterBuf[i] * env * 0.95;
-  R[idx] += waterBuf[i] * env * 0.85;
+  L[idx] += bbqBuf[i] * env * 0.95;
+  R[idx] += bbqBuf[i] * env * 0.85;
 }
 
 // Peaceful dusk birdsong (9.1s to 19.8s)
