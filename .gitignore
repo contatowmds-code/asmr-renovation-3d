@@ -1,0 +1,5 @@
+demo/node_modules/
+demo/frames/
+demo/audio.wav
+*.log
+.DS_Store
