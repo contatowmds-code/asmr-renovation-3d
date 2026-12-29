@@ -199,21 +199,77 @@ async function init() {
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.22, 0.44, 1.12);
   composer.addPass(bloomPass);
 
+  // Combined Post-Process: Texture Unsharp-Mask Clarity + Architectural Contour Accentuation + edit-labs-ai Optical Flash Transition + Filmic Grade
   const filmGradePass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uDusk: { value: 0 } },
+    uniforms: {
+      tDiffuse: { value: null },
+      uResolution: { value: new THREE.Vector2(W, H) },
+      uTime: { value: 0 },
+      uDusk: { value: 0 },
+      uFlash: { value: 0 }, // edit-labs-ai gradual optical blur + soft warm-white flash (0..1)
+    },
     vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime; uniform float uDusk; varying vec2 vUv;
+      uniform sampler2D tDiffuse;
+      uniform vec2 uResolution;
+      uniform float uTime;
+      uniform float uDusk;
+      uniform float uFlash;
+      varying vec2 vUv;
+
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
       void main() {
-        vec4 col = texture2D(tDiffuse, vUv);
-        vec3 c = mix(col.rgb, smoothstep(0.0, 1.0, col.rgb), 0.09);
-        float lum = dot(c, vec3(0.299, 0.587, 0.114));
-        c += mix(vec3(-0.006, 0.0, 0.010), vec3(0.015, 0.005, -0.006), lum) * uDusk;
+        vec2 px = 1.0 / uResolution;
+        vec3 center = texture2D(tDiffuse, vUv).rgb;
+
+        // 1. 3x3 Unsharp-Mask Micro-Texture Clarity + Sobel Architectural Contour Accentuation
+        vec3 tl = texture2D(tDiffuse, vUv + px * vec2(-1.0,  1.0)).rgb;
+        vec3 tc = texture2D(tDiffuse, vUv + px * vec2( 0.0,  1.0)).rgb;
+        vec3 tr = texture2D(tDiffuse, vUv + px * vec2( 1.0,  1.0)).rgb;
+        vec3 ml = texture2D(tDiffuse, vUv + px * vec2(-1.0,  0.0)).rgb;
+        vec3 mr = texture2D(tDiffuse, vUv + px * vec2( 1.0,  0.0)).rgb;
+        vec3 bl = texture2D(tDiffuse, vUv + px * vec2(-1.0, -1.0)).rgb;
+        vec3 bc = texture2D(tDiffuse, vUv + px * vec2( 0.0, -1.0)).rgb;
+        vec3 br = texture2D(tDiffuse, vUv + px * vec2( 1.0, -1.0)).rgb;
+
+        vec3 blur3 = (tl + tc + tr + ml + center * 2.0 + mr + bl + bc + br) / 10.0;
+        vec3 detail = center - blur3;
+        // Valorizar texturas: crisp photographic micro-detail boost
+        vec3 c = center + detail * 0.58;
+
+        // Valorizar contornos: subtle Sobel architectural bevel & crease definition (never cartoonish)
+        float gx = -luma(tl) - 2.0 * luma(ml) - luma(bl) + luma(tr) + 2.0 * luma(mr) + luma(br);
+        float gy = -luma(tl) - 2.0 * luma(tc) - luma(tr) + luma(bl) + 2.0 * luma(bc) + luma(br);
+        float edge = clamp(sqrt(gx * gx + gy * gy), 0.0, 1.0);
+        float contourMask = smoothstep(0.08, 0.42, edge);
+        // Subtle dark crease grounding on architectural edges
+        c *= 1.0 - contourMask * 0.14;
+
+        // 2. edit-labs-ai Optical Flash Transition (gradual Gaussian-style defocus + soft warm-white bloom)
+        if (uFlash > 0.005) {
+          float r = uFlash * 14.0;
+          vec3 fBlur = c * 0.20;
+          fBlur += texture2D(tDiffuse, vUv + px * vec2( r,  0.0)).rgb * 0.10;
+          fBlur += texture2D(tDiffuse, vUv + px * vec2(-r,  0.0)).rgb * 0.10;
+          fBlur += texture2D(tDiffuse, vUv + px * vec2( 0.0,  r)).rgb * 0.10;
+          fBlur += texture2D(tDiffuse, vUv + px * vec2( 0.0, -r)).rgb * 0.10;
+          fBlur += texture2D(tDiffuse, vUv + px * vec2( r*0.7,  r*0.7)).rgb * 0.10;
+          fBlur += texture2D(tDiffuse, vUv + px * vec2(-r*0.7,  r*0.7)).rgb * 0.10;
+          fBlur += texture2D(tDiffuse, vUv + px * vec2( r*0.7, -r*0.7)).rgb * 0.10;
+          fBlur += texture2D(tDiffuse, vUv + px * vec2(-r*0.7, -r*0.7)).rgb * 0.10;
+          c = mix(fBlur, vec3(1.0, 0.97, 0.92), clamp(uFlash * 0.88, 0.0, 0.90));
+        }
+
+        // 3. Filmic S-curve micro-contrast, dusk split-tone, gentle vignette & fine camera grain
+        c = mix(c, smoothstep(0.0, 1.0, c), 0.11);
+        float lum = luma(c);
+        c += mix(vec3(-0.006, 0.0, 0.010), vec3(0.016, 0.006, -0.006), lum) * uDusk;
         float d = length((vUv - 0.5) * vec2(1.0, 1.25));
-        c *= smoothstep(1.18, 0.36, d) * 0.16 + 0.84;
+        c *= smoothstep(1.18, 0.36, d) * 0.17 + 0.83;
         float g = (hash(vUv * vec2(720.0, 1280.0) + floor(uTime * 30.0)) - 0.5) * 0.015;
-        gl_FragColor = vec4(max(c + g, 0.0), col.a);
+        gl_FragColor = vec4(max(c + g, 0.0), 1.0);
       }
     `,
   });
@@ -1027,6 +1083,111 @@ async function init() {
   const daySunCol = new THREE.Color('#fff5e4'), duskSunCol = new THREE.Color('#ffb574');
   const dayHemiSky = new THREE.Color('#d6e8ff'), duskHemiSky = new THREE.Color('#9ab8de');
 
+  // ============================================================================
+  // CÂMERA.MD — 6 VELOCITY CURVES + 3D ARC SPLINES + EDIT-LABS-AI TRANSITIONS
+  // ============================================================================
+  // Normalized cumulative integral curves matching Câmera.md (shot2.png):
+  function curvePico(u) {
+    const x = clamp(u);
+    return x < 0.5 ? 0.5 * Math.pow(2 * x, 3.6) : 1 - 0.5 * Math.pow(2 * (1 - x), 3.6);
+  }
+  function curveFreioLongo(u) {
+    const x = clamp(u);
+    return 1 - Math.pow(1 - x, 3.2);
+  }
+  function curveSuave(u) {
+    return easeInOutCubic(u);
+  }
+  function curvePicoSuave(u) {
+    const x = clamp(u);
+    return x < 0.5 ? 0.5 * Math.pow(2 * x, 2.3) : 1 - 0.5 * Math.pow(2 * (1 - x), 2.3);
+  }
+  function curveArranqueTardio(u) {
+    const x = clamp(u);
+    return Math.pow(x, 3.1);
+  }
+  function curveAvancaERespira(u) {
+    const x = clamp(u);
+    return clamp(x - Math.sin(x * Math.PI * 4) * 0.048);
+  }
+
+  // edit-labs-ai gradual optical flash envelope (0.43s symmetric t^2.4 curve around cutTime)
+  function editLabsFlash(t, cutTime, halfDur = 0.215) {
+    const d = Math.abs(t - cutTime);
+    if (d >= halfDur) return 0.0;
+    const k = 1.0 - d / halfDur;
+    return Math.pow(k, 2.4);
+  }
+
+  // 3D Spline Camera Paths (Desça em arco, Ofurô orbit, Fire pit orbit, Pendants whip-arc, Sobe em arco)
+  const arcShot1PushPos = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.04, 1.50, 4.45),
+    new THREE.Vector3(0.02, 1.54, 3.65),
+    new THREE.Vector3(-0.08, 1.62, 2.10),
+    new THREE.Vector3(-0.22, 1.60, 0.25),
+  ]);
+  const arcShot1PushTgt = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.02, 1.24, -1.20),
+    new THREE.Vector3(-0.22, 1.20, -1.38),
+    new THREE.Vector3(-0.68, 1.12, -1.58),
+    new THREE.Vector3(-0.96, 1.06, -1.72),
+  ]);
+
+  // Shot 2 (34.0–41.5s): Avança e respira curved 3D arc around steaming heated ofurô & chrome waterfall
+  const arcShot2Pos = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.22, 1.60, 0.25),
+    new THREE.Vector3(0.14, 1.52, -0.02),
+    new THREE.Vector3(0.46, 1.40, -0.22),
+  ]);
+  const arcShot2Tgt = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.96, 1.06, -1.72),
+    new THREE.Vector3(-0.90, 1.02, -1.66),
+    new THREE.Vector3(-0.78, 0.96, -1.58),
+  ]);
+
+  // Shot 3 (41.5–48.5s): Freio longo curved orbit around crackling fire pit & linen bouclé lounge
+  const arcShot3Pos = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.78, 1.32, 1.15),
+    new THREE.Vector3(-0.50, 1.18, 1.34),
+    new THREE.Vector3(-0.24, 1.14, 1.44),
+  ]);
+  const arcShot3Tgt = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.72, 0.68, -0.04),
+    new THREE.Vector3(0.88, 0.76, -0.18),
+    new THREE.Vector3(1.02, 0.80, -0.32),
+  ]);
+
+  // Shot 3->4 Continuous Pico Whip-Arc Upward (48.5–50.0s) -> Shot 4 Pico suave drift on Pendants & Ripado (50.0–55.5s)
+  const arcShot4Pos = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.24, 1.14, 1.44),
+    new THREE.Vector3(-0.58, 1.54, 1.78),
+    new THREE.Vector3(-0.42, 1.60, 1.62),
+    new THREE.Vector3(-0.24, 1.64, 1.42),
+  ]);
+  const arcShot4Tgt = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(1.02, 0.80, -0.32),
+    new THREE.Vector3(0.92, 1.72, -0.15),
+    new THREE.Vector3(0.98, 1.76, -0.38),
+    new THREE.Vector3(1.04, 1.78, -0.62),
+  ]);
+
+  // Shot 5 (55.5–65.0s): Sobe em arco (Freio longo) rising from Esmeralda grass & stepping stones to hero twilight wide
+  const arcShot5Pos = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.52, 0.62, 3.55),
+    new THREE.Vector3(-0.34, 1.05, 3.92),
+    new THREE.Vector3(-0.08, 1.38, 4.28),
+    new THREE.Vector3(0.04, 1.50, 4.45),
+  ]);
+  const arcShot5Tgt = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.10, 0.86, -0.75),
+    new THREE.Vector3(0.04, 1.08, -0.98),
+    new THREE.Vector3(0.00, 1.20, -1.14),
+    new THREE.Vector3(-0.02, 1.24, -1.20),
+  ]);
+
+  const camPosTmp = new THREE.Vector3();
+  const camTgtTmp = new THREE.Vector3();
+
   function updateScene(t) {
     // Beat 1: Floor tiles (0.10–2.55s)
     groutPlane.visible = t >= 0.10;
@@ -1124,7 +1285,7 @@ async function init() {
     firePitGroup.visible = pPit > 0;
     if (pPit > 0) firePitGroup.scale.setScalar(easeOutBack(pPit));
 
-    // Beat 11: Unrolling Turf Grass Rolls (23.80–25.95s) with grassSettled CPU optimization!
+    // Beat 11: Unrolling Turf Grass Rolls (23.80–25.95s)
     const pGrass = smoothstep(23.85, 25.85, t);
     if (pGrass > 0) {
       turfPlane.visible = true;
@@ -1231,39 +1392,63 @@ async function init() {
     bulbGlowSprites.forEach((m) => (m.opacity = gPend * 0.58));
     plantUpLight.intensity = gSconce * 2.2;
 
+    // --- CÂMERA.MD 3D ARC SPLINES + 6 VELOCITY CURVES + EDIT-LABS-AI TRANSITIONS ---
+    // Compute edit-labs-ai optical flash at the 2 angle jumps (41.5s & 55.5s) — never dry cuts!
+    const flashVal = Math.max(editLabsFlash(t, 41.5, 0.22), editLabsFlash(t, 55.5, 0.22));
+    filmGradePass.uniforms.uFlash.value = flashVal;
     filmGradePass.uniforms.uTime.value = t;
     filmGradePass.uniforms.uDusk.value = dusk;
 
-    // --- 5-SHOT CINEMATIC CAMERA CHOREOGRAPHY (65.0s) ---
-    if (t < 34.0) {
-      // Shot 1 (0.0 – 34.0s): 100% Locked-Off Architectural Tripod
+    if (t < 32.6) {
+      // Shot 1 (0.0–32.6s): Architectural tripod with subtle organic micro-breathing (zero jarring motion)
+      const breathe = Math.sin(t * 0.45) * 0.018;
       camera.fov = 68;
-      camera.position.set(0.04, 1.50, 4.45);
+      camera.position.set(0.04 + breathe * 0.4, 1.50 + breathe * 0.25, 4.45);
       camera.lookAt(-0.02, 1.24, -1.20);
+    } else if (t < 34.4) {
+      // Transition #1 (32.6–34.4s): edit-labs-ai PUSH + Câmera.md "Desça em arco" with PICO curve straight into the Ofurô!
+      const u = curvePico(clamp((t - 32.6) / 1.8));
+      arcShot1PushPos.getPointAt(u, camPosTmp);
+      arcShot1PushTgt.getPointAt(u, camTgtTmp);
+      camera.fov = lerp(68, 44, curveSuave(clamp((t - 32.6) / 1.8)));
+      camera.position.copy(camPosTmp);
+      camera.lookAt(camTgtTmp);
     } else if (t < 41.5) {
-      // Shot 2 (34.0 – 41.5s): Slow Pan across Steaming Heated Ofurô, Chrome Waterfall, Cedar Staves & Teak Deck
-      const u = clamp((t - 34.0) / 7.5);
-      camera.fov = 44;
-      camera.position.set(lerp(-0.18, 0.45, u), lerp(1.58, 1.44, u), lerp(0.12, -0.18, u));
-      camera.lookAt(lerp(-0.98, -0.78, u), lerp(1.06, 0.98, u), lerp(-1.72, -1.60, u));
+      // Shot 2 (34.4–41.5s): Câmera.md "Avança e respira" 3D spline arc around steaming heated ofurô & chrome waterfall
+      const u = curveAvancaERespira(clamp((t - 34.4) / 7.1));
+      arcShot2Pos.getPointAt(u, camPosTmp);
+      arcShot2Tgt.getPointAt(u, camTgtTmp);
+      camera.fov = lerp(44, 41, curveSuave(u));
+      camera.position.copy(camPosTmp);
+      camera.lookAt(camTgtTmp);
     } else if (t < 48.5) {
-      // Shot 3 (41.5 – 48.5s): Cozy Slow Orbit across Crackling Round Fire Pit, Linen Cushions & Wood-Slat Accent Wall
-      const u = clamp((t - 41.5) / 7.0);
-      camera.fov = 45;
-      camera.position.set(lerp(-0.62, -0.32, u), lerp(1.22, 1.16, u), lerp(1.28, 1.42, u));
-      camera.lookAt(lerp(0.82, 0.96, u), lerp(0.76, 0.80, u), lerp(-0.12, -0.28, u));
+      // Shot 3 (41.5–48.5s): edit-labs-ai FLASH entry -> Câmera.md "Freio longo" 3D orbit around crackling fire pit & linen cushions
+      const u = curveFreioLongo(clamp((t - 41.5) / 7.0));
+      arcShot3Pos.getPointAt(u, camPosTmp);
+      arcShot3Tgt.getPointAt(u, camTgtTmp);
+      camera.fov = lerp(47, 43, u);
+      camera.position.copy(camPosTmp);
+      camera.lookAt(camTgtTmp);
     } else if (t < 55.5) {
-      // Shot 4 (48.5 – 55.5s): Intimate Drift on 3D Diamond Edison Pendants, Wall Sconce Cone, Shelf Vines & Ripado
-      const u = clamp((t - 48.5) / 7.0);
-      camera.fov = 44;
-      camera.position.set(lerp(-0.55, -0.30, u), lerp(1.56, 1.62, u), lerp(1.75, 1.48, u));
-      camera.lookAt(lerp(0.95, 1.05, u), lerp(1.75, 1.78, u), lerp(-0.25, -0.55, u));
+      // Shot 3->4 (48.5–55.5s): Continuous Câmera.md "Pico" whip-arc upward into "Pico suave" drift on Pendants, Sconce & Ripado!
+      const raw = clamp((t - 48.5) / 7.0);
+      // First 22% uses sharp Pico upward sweep, remaining 78% settles into Pico suave drift
+      const u = raw < 0.22
+        ? lerp(0.0, 0.38, curvePico(raw / 0.22))
+        : lerp(0.38, 1.0, curvePicoSuave((raw - 0.22) / 0.78));
+      arcShot4Pos.getPointAt(u, camPosTmp);
+      arcShot4Tgt.getPointAt(u, camTgtTmp);
+      camera.fov = lerp(43, 45, curveSuave(raw));
+      camera.position.copy(camPosTmp);
+      camera.lookAt(camTgtTmp);
     } else {
-      // Shot 5 (55.5 – 65.0s): Hero Low-to-High Crane-Up Reveal over Natural Grass & Stepping Stones, Holding Final 1.8s
-      const u = easeInOutCubic(clamp((t - 55.5) / 7.7));
-      camera.fov = lerp(66, 68, u);
-      camera.position.set(lerp(-0.42, 0.04, u), lerp(0.72, 1.50, u), lerp(3.65, 4.45, u));
-      camera.lookAt(lerp(0.04, -0.02, u), lerp(0.92, 1.24, u), lerp(-0.85, -1.20, u));
+      // Shot 5 (55.5–65.0s): edit-labs-ai FLASH entry -> Câmera.md "Sobe em arco" with "Freio longo" deceleration into final wide hero!
+      const u = curveFreioLongo(clamp((t - 55.5) / 8.0));
+      arcShot5Pos.getPointAt(u, camPosTmp);
+      arcShot5Tgt.getPointAt(u, camTgtTmp);
+      camera.fov = lerp(65, 68, curveSuave(u));
+      camera.position.copy(camPosTmp);
+      camera.lookAt(camTgtTmp);
     }
     camera.updateProjectionMatrix();
   }

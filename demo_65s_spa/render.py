@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 DEMO_DIR = "/home/antigravity/asmr-renovation-style/demo_65s_spa"
 FRAMES_DIR = os.path.join(DEMO_DIR, "frames")
 RAW_MP4 = os.path.join(DEMO_DIR, "demo_65s_spa_raw.mp4")
-OUT_MP4 = os.path.join(DEMO_DIR, "demo_65s_ofuro_lareira.mp4")
+OUT_MP4 = os.path.join(DEMO_DIR, "demo_65s_ofuro_cinema.mp4")
 HOOK_PNG = os.path.join(DEMO_DIR, "hook_overlay.png")
 AUDIO_WAV = os.path.join(DEMO_DIR, "audio.wav")
 FPS = 30
