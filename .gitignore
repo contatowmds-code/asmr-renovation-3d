@@ -7,5 +7,8 @@ demo_65s_spa/audio.wav
 demo_65s_corredor_br/node_modules
 demo_65s_corredor_br/frames/
 demo_65s_corredor_br/audio.wav
+demo_65s_sala_cozinha/node_modules
+demo_65s_sala_cozinha/frames/
+demo_65s_sala_cozinha/audio.wav
 *.log
 .DS_Store
