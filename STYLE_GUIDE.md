@@ -15,6 +15,21 @@
 | **Visual Aesthetic** | **Photorealistic Architectural Visualization (ArchViz)** | Grounded PBR materials (microcement, weathered concrete, warm cedar wood, matte black steel, natural grass, linen/stone, warm 2700K Edison lighting). Never cartoonish, never neon/cyberpunk, never flat untextured primitives. |
 | **Lighting Arc** | **Overcast/Bright Daylight (`0–43%`) → Golden Dusk / Warm Interior Glow (`43–100%`)** | The emotional payoff of the video is the sudden transformation from cold raw concrete daylight to a cozy, warm 2700K dusk sanctuary. |
 
+> **MANDATORY ANTI-REPETITION RULE (NEVER REUSE THE SAME SPACE):**
+> Every new video MUST be built in a **brand-new architectural environment and floorplan** (different room geometry, wall layout, ceiling type, openings/windows, view, and lighting mood). **NEVER** reuse the narrow 3-wall backyard corridor across consecutive videos.
+>
+> **Approved Diverse Architectural Shells (rotate every video):**
+> 1. **Indoor Minimalist Master Bedroom (`3×4m`)** — enclosed room, tall window with sheer curtains & sunlight shafts, wood herringbone floor, floating headboard + LED cove ceiling.
+> 2. **Compact Apartment Kitchen (`2.5×4m`)** — L-shaped or peninsula layout, veined marble counter, fluted wood upper cabinets, under-cabinet LEDs, matte-black range hood.
+> 3. **High-Rise Panoramic Balcony (`Varanda de Apartamento`)** — glass balustrade, open sunset sky/city horizon on one side, coffee bar & vertical garden.
+> 4. **Luxury Spa Bathroom (`2×3m`)** — large-format stone slabs, glass walk-in rain shower, backlit oval mirror, recessed illuminated niche, slatted vanity.
+> 5. **Minimalist Home Office / Creative Studio (`3×3m`)** — corner window, acoustic walnut-slat wall, floating desk, backlit shelves, warm ambient desk lamp.
+> 6. **Industrial Loft Living Room (`4×5m`)** — double-height black-steel windows, modular bouclé sofa, travertine coffee table, arched floor lamp, warm rug.
+> 7. **Open Rooftop Terrace & Outdoor Cinema** — low perimeter parapet, panoramic twilight skyline, outdoor lounge & projector wall, warm bistro string lights.
+> 8. **Converted Garage → Private Wine Bar / Studio** — wide garage bay transforming into backlit wine shelving, stone bar counter, leather stools.
+>
+> Also combine this guide with [`CAMERA_AND_TRANSITIONS.md`](./CAMERA_AND_TRANSITIONS.md) for all 6 `Câmera.md` speed-ramp curves, 3D `CatmullRomCurve3` arc splines, `edit-labs-ai` optical `flash`/`push` transitions, and the Texture & Contour Clarity pass.
+
 ---
 
 ## 2. Reference Frame Index (`references/`)
