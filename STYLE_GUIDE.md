@@ -29,6 +29,12 @@
 > 8. **Converted Garage → Private Wine Bar / Studio** — wide garage bay transforming into backlit wine shelving, stone bar counter, leather stools.
 >
 > Also combine this guide with [`CAMERA_AND_TRANSITIONS.md`](./CAMERA_AND_TRANSITIONS.md) for all 6 `Câmera.md` speed-ramp curves, 3D `CatmullRomCurve3` arc splines, `edit-labs-ai` optical `flash`/`push` transitions, and the Texture & Contour Clarity pass.
+>
+> ### Authentic Brazilian House Photorealism DNA (`references/casas_brasileiras/`)
+> To make spaces look **genuinely Brazilian and photographic** (not generic 3D boxes):
+> - **Real House Context:** Include authentic Brazilian architectural cues — **colonial clay roof eaves (`telhado de telha cerâmica` + exposed wood rafters)**, white stucco house facades with dark-framed sliding glass doors/windows, weathered neighborhood perimeter walls, and lush neighboring trees.
+> - **Dappled Tree Canopy Shadows (`Sombra Filtrada de Árvore`):** Always project organic alpha-masked tree-leaf shadows diagonally across porcelain floors, gravel paths, and rugs — this single lighting cue immediately breaks flat CG appearance.
+> - **Authentic Brazilian Materials & Palette:** Irregular natural stone cladding (**pedra moledo / canjiquinha**), **olive-green** handleless cabinetry, **terracotta / burnt-sienna** accent walls, **woven jute rugs**, **rattan chairs & hanging egg swing (`cadeira balanço`)**, **LED-underlit concrete steps**, **curved natural sandstone boulder garden edging** with white river gravel (`pedrisco branco`), and **warm garden bollard lights (`balizadores`)** at dusk.
 
 ---
 
