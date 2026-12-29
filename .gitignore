@@ -4,5 +4,8 @@ demo/audio.wav
 demo_65s_spa/node_modules
 demo_65s_spa/frames/
 demo_65s_spa/audio.wav
+demo_65s_corredor_br/node_modules
+demo_65s_corredor_br/frames/
+demo_65s_corredor_br/audio.wav
 *.log
 .DS_Store
